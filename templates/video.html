@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Downloader - Premium Animated UI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/video.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="stars-container" id="starsContainer"></div>
+    <div class="content-wrapper">
+        <header>
+            <div class="logo">EVE<span>DOWNLOADER</span></div>
+            <nav>
+                <a href="{{ url_for('index') }}">Home</a>
+                <a href="#" class="active">Video Downloader</a>
+            </nav>
+        </header>
+
+        <main class="container">
+            <div class="glass-card">
+                <div class="card-header">
+                    <h1>Download Any Video</h1>
+                    <p>Enter the URL of the video you want to download. Supports YouTube, Vimeo, and 1000+ more.</p>
+                </div>
+
+                <div class="input-group">
+                    <input type="text" id="videoUrl" placeholder="https://www.youtube.com/watch?v=..."
+                        autocomplete="off">
+                    <button id="downloadBtn" class="premium-btn">
+                        <span class="btn-text">Download Now</span>
+                        <div class="loader" id="btnLoader" style="display: none;"></div>
+                    </button>
+                </div>
+
+                <div class="advanced-toggle" id="advancedToggle">
+                    <span>Advanced: Restricted Content (Cookies)</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" class="chevron">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </div>
+
+                <div class="advanced-options" id="advancedOptions">
+                    <p class="helper-text">Paste your Netscape cookies or raw cookie string below.</p>
+                    <textarea id="cookiesText" placeholder="# Netscape HTTP Cookie File..."></textarea>
+                </div>
+
+                <div id="statusMessage" class="status-msg"></div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 EVE Universal Downloader. Premium Video Extraction.</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/video.js') }}"></script>
+</body>
+
+</html>

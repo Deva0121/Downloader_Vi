@@ -2,7 +2,8 @@ import os
 import sys
 import shutil
 import fitz
-from flask import Flask, render_template, request, send_file, flash, redirect, url_for, session
+from flask import Flask, render_template, request, send_file, flash, redirect, url_for, session, jsonify
+import yt_dlp
 from werkzeug.utils import secure_filename
 from authlib.integrations.flask_client import OAuth
 from dotenv import load_dotenv
@@ -132,6 +133,68 @@ def process_conversion(files, mode, options):
         return output_path
         
     return None
+    
+# --- Video Downloader Logic ---
+VIDEO_UPLOAD_FOLDER = os.path.join(app.config['UPLOAD_FOLDER'], 'videos')
+os.makedirs(VIDEO_UPLOAD_FOLDER, exist_ok=True)
+
+def download_video(url, cookies_text=None):
+    ydl_opts = {
+        # Try to merge best video and best audio if FFmpeg is available
+        'format': 'bestvideo+bestaudio/best',
+        'outtmpl': os.path.join(VIDEO_UPLOAD_FOLDER, '%(title)s.%(ext)s'),
+        'noplaylist': True,
+        'quiet': True,
+        'no_warnings': True,
+        'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'referer': 'https://courses.i27academy.com/',
+        'origin': 'https://courses.i27academy.com',
+        'ignoreerrors': False,
+        'no_color': True,
+    }
+    
+    # If the URL is a direct stream link from learnyst/cdn, 
+    # yt-dlp might fail to merge because it doesn't "know" it's just a stream.
+    # We'll use 'best' as a fallback if the + format fails.
+    
+    if cookies_text:
+        cookie_path = os.path.join(VIDEO_UPLOAD_FOLDER, 'temp_cookies.txt')
+        with open(cookie_path, 'w', encoding='utf-8') as f:
+            f.write(cookies_text)
+        ydl_opts['cookiefile'] = cookie_path
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            try:
+                info = ydl.extract_info(url, download=True)
+                filename = ydl.prepare_filename(info)
+                
+                # Check for DRM signs in the title or metadata
+                # Note: This is an approximation
+                is_drm = False
+                if 'drm' in url.lower() or 'sdrm' in url.lower():
+                    is_drm = True
+                
+                return filename, is_drm
+            except yt_dlp.utils.DownloadError as e:
+                # If merging fails, try just the direct best format
+                ydl_opts['format'] = 'best'
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl2:
+                    info = ydl2.extract_info(url, download=True)
+                    filename = ydl2.prepare_filename(info)
+                    return filename, False
+    finally:
+        if cookies_text and os.path.exists(cookie_path):
+            try:
+                os.remove(cookie_path)
+            except:
+                pass
+
+def clean_error_message(msg):
+    import re
+    # Strip ANSI escape codes
+    ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+    return ansi_escape.sub('', msg)
 
 
 @app.route('/', methods=['GET'])
@@ -181,6 +244,41 @@ def convert():
     except Exception as e:
         flash(f"Error during conversion: {e}")
         return redirect(url_for('index'))
+
+@app.route('/video')
+def video_downloader():
+    return render_template('video.html')
+
+@app.route('/api/download-video', methods=['POST'])
+def handle_video_download():
+    data = request.json
+    video_url = data.get('url')
+    cookies = data.get('cookies')
+    if not video_url:
+        return jsonify({'error': 'No URL provided'}), 400
+    
+    try:
+        file_path, is_drm = download_video(video_url, cookies)
+        if file_path and os.path.exists(file_path):
+            filename = os.path.basename(file_path)
+            return jsonify({
+                'success': True, 
+                'filename': filename,
+                'is_drm': is_drm
+            })
+        else:
+            return jsonify({'error': 'Failed to download video'}), 500
+    except Exception as e:
+        return jsonify({'error': clean_error_message(str(e))}), 500
+
+@app.route('/download-finished/<filename>')
+def download_finished(filename):
+    file_path = os.path.join(VIDEO_UPLOAD_FOLDER, filename)
+    if os.path.exists(file_path):
+        return send_file(file_path, as_attachment=True)
+    else:
+        flash("File not found.")
+        return redirect(url_for('video_downloader'))
 
 # Auth Routes
 @app.route('/login')

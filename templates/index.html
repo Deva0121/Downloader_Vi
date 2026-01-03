@@ -24,6 +24,8 @@
   <header>
     <div class="logo">Online PDF-Converter</div>
     <nav>
+      <a href="{{ url_for('video_downloader') }}" style="color: #b00; font-weight: bold; margin-right: 15px;">VIDEO
+        DOWNLOADER</a>
       {% if user %}
       <span>Hello, {{ user.login }}</span>
       <a href="{{ url_for('logout') }}">LOGOUT</a>
